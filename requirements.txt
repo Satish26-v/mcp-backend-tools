@@ -1,0 +1,2 @@
+# No runtime dependencies — Python 3.10+ stdlib only.
+#   pytest   # test runner (tests also run under unittest)

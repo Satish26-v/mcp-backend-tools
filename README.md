@@ -1,5 +1,7 @@
 # MCP Backend Tools — Device Platform
 
+[![tests](https://github.com/Satish26-v/mcp-backend-tools/actions/workflows/tests.yml/badge.svg)](https://github.com/Satish26-v/mcp-backend-tools/actions/workflows/tests.yml)
+
 An [MCP](https://modelcontextprotocol.io) server that exposes backend
 services of a device platform to LLM agents: instead of an agent
 guessing about the fleet, it calls tools and gets live answers.

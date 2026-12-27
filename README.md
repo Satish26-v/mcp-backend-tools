@@ -21,7 +21,7 @@ platform.
 | `fleet_status` | Device counts by status (online / degraded / offline) and region |
 | `device_health` | One device: status, model, region, firmware, latest telemetry |
 | `telemetry_trends` | A device's recent series for a metric, with trend slope per hour |
-| `degradation_alerts` | Devices trending toward failure (falling signal, climbing error rate), worst first |
+| `degradation_alerts` | Devices trending toward failure (falling signal, climbing error rate), soonest projected threshold crossing first, each with hours-to-threshold |
 | `service_health` | Health of the platform's backend services |
 
 Two design points worth noting:
@@ -31,7 +31,9 @@ Two design points worth noting:
   to disagree with reality.
 - **Alerts are trends, not thresholds.** A device alerts when the
   *slope* of its signal or error rate says it will cross into failure
-  soon. That is the difference between an alert you can act on early
+  soon, and each alert carries the projected hours until that crossing
+  — so the list is ordered by time left to act, comparable across
+  metrics, not by raw slope in mixed units. That is the difference between an alert you can act on early
   and an alarm that fires after the outage.
 
 ## Protocol

@@ -98,6 +98,40 @@ def slope(values: list[float]) -> float:
     return num / den if den else 0.0
 
 
+# (degraded, offline) thresholds per alerting metric — the same bands
+# Device.status derives from, so an alert's projection and the status
+# it is heading for can never disagree.
+ALERT_THRESHOLDS = {
+    "signal_dbm": (-68.0, -78.0),
+    "error_rate_pct": (3.0, 8.0),
+}
+
+
+def projected_hours_to_threshold(metric: str, current: float, slope_per_hour: float) -> float:
+    """Hours until the trend crosses the next status threshold.
+
+    The next threshold is the degraded band while the device is still
+    online, the offline band once it is degraded, and 0 once it is
+    already past both. A slope pointing away from the threshold never
+    crosses it, so it projects to infinity rather than a negative ETA.
+    """
+    degraded, offline = ALERT_THRESHOLDS[metric]
+    # signal falls toward its thresholds; error rate climbs toward its.
+    if metric == "signal_dbm":
+        if current <= offline:
+            return 0.0
+        target = degraded if current > degraded else offline
+        if slope_per_hour >= 0:
+            return float("inf")
+        return (current - target) / abs(slope_per_hour)
+    if current >= offline:
+        return 0.0
+    target = degraded if current < degraded else offline
+    if slope_per_hour <= 0:
+        return float("inf")
+    return (target - current) / slope_per_hour
+
+
 @dataclass(frozen=True)
 class Alert:
     device_id: str
@@ -106,12 +140,18 @@ class Alert:
     current: float
     detail: str
 
+    @property
+    def projected_hours(self) -> float:
+        return projected_hours_to_threshold(self.metric, self.current, self.slope_per_hour)
+
     def to_dict(self) -> dict:
+        hours = self.projected_hours
         return {
             "device_id": self.device_id,
             "metric": self.metric,
             "slope_per_hour": round(self.slope_per_hour, 3),
             "current": self.current,
+            "projected_hours_to_threshold": None if hours == float("inf") else round(hours, 1),
             "detail": self.detail,
         }
 
@@ -209,7 +249,10 @@ class Fleet:
                         "error rate climbing steadily over the last 24 hours",
                     )
                 )
-        alerts.sort(key=lambda a: -abs(a.slope_per_hour))
+        # Soonest crossing first. Sorting by raw slope mixed units
+        # (dBm/hour vs %/hour), so a slow signal drift outranked an
+        # error rate about to cross; time-to-threshold is comparable.
+        alerts.sort(key=lambda a: a.projected_hours)
         return [a.to_dict() for a in alerts[:limit]]
 
     def service_health(self, service: str | None = None) -> dict:
